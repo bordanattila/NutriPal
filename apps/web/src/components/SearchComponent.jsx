@@ -22,18 +22,30 @@ export const handleSearch = async ({ name, setArray, setError, setBarcode }) => 
   // If the input is all digits, treat it as a barcode.
   if (/^\d+$/.test(name)) {
 
-    // Call the barcode API endpoint
     try {
       const barcodeResponse = await api.get(`api/foodByBarcode?barcode=${name}`);
+      console.log('[Barcode] Response status:', barcodeResponse.status);
+
+      if (!barcodeResponse.ok) {
+        throw new Error(`Barcode API error: ${barcodeResponse.status} ${barcodeResponse.statusText}`);
+      }
+
       const barcodeData = await barcodeResponse.json();
-      
-      // Clear list display and trigger redirect via barcode ID
+      console.log('[Barcode] Raw API response:', JSON.stringify(barcodeData, null, 2));
+
+      const foodId = barcodeData?.food?.food_id ?? barcodeData?.food_id?.value ?? barcodeData?.food_id;
+      console.log('[Barcode] Resolved food_id:', foodId);
+
+      if (!foodId) {
+        throw new Error('Barcode not found. Try searching by name instead.');
+      }
+
       setArray([]);
-      setBarcode(barcodeData.food_id.value);
+      setBarcode(foodId);
       setError(null);
     } catch (error) {
       setError(error.message);
-      console.error(`Barcode search error: ${error.message}`);
+      console.error('[Barcode] Search error:', error.message);
     }
   } else {
 

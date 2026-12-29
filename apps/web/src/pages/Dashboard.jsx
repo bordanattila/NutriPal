@@ -101,9 +101,7 @@ const Dashboard = () => {
   const fetchTodaysLog = useCallback(async () => {
     if (!userId) return;
 
-    const todaysDate = DateTime.now()
-      .setZone('America/New_York')
-      .toFormat('yyyy-MM-dd');
+    const todaysDate = DateTime.now().toFormat('yyyy-MM-dd');
 
     try {
       const response = await api.get(`api/foodByDate/${userId}/date/${todaysDate}`);
@@ -133,9 +131,7 @@ const Dashboard = () => {
     if (!userId) return;
 
     try {
-      const todaysDate = DateTime.now()
-        .setZone('America/New_York')
-        .toFormat('yyyy-MM-dd');
+      const todaysDate = DateTime.now().toFormat('yyyy-MM-dd');
 
       const response = await api.put('api/water-intake', {
         json: {

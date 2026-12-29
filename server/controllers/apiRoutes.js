@@ -87,11 +87,11 @@ router.get('/foodByBarcode', async (req, res) => {
                 format: 'json'
             },
             headers: {
-                // 'Content-Type': 'application/x-www-form-urlencoded',
-                'Authorization': 'Bearer ' + token // Use the access token
+                'Authorization': 'Bearer ' + token
             }
         });
-        res.json(response.data); // Send back the response from FatSecret API
+        console.log('[FatSecret] foodByBarcode response:', JSON.stringify(response.data));
+        res.json(response.data);
     } catch (error) {
         console.error('Error fetching food data:', error.response ? error.response.data : error.message);
         res.status(500).json({ error: 'Failed to fetch food data' });
@@ -162,13 +162,14 @@ router.get('/foodByDate/:user_id/date/:dateCreated', async (req, res) => {
         const userId = req.params.user_id;
         const selectedDate = (req.params.dateCreated);
 
-        // Parse the date using Luxon (assumes the format 'yyyy-MM-dd')
-        // Interpret the date in America/New_York timezone, then convert to UTC
-        const selected = DateTime.fromFormat(selectedDate, 'yyyy-MM-dd', { zone: 'America/New_York' });
+        // Parse the date as UTC so the query is timezone-agnostic.
+        // The client sends its local date string (yyyy-MM-dd) and we treat
+        // it as a UTC calendar day to avoid hardcoded timezone assumptions.
+        const selected = DateTime.fromFormat(selectedDate, 'yyyy-MM-dd', { zone: 'utc' });
 
         // Compute the start and end of the selected day in UTC
-        const startOfDay = selected.startOf('day').toUTC().toJSDate();
-        const endOfDay = selected.endOf('day').toUTC().toJSDate();
+        const startOfDay = selected.startOf('day').toJSDate();
+        const endOfDay = selected.endOf('day').toJSDate();
 
         const recentFoods = await DailyLog.findOne({
             user_id: userId,
@@ -368,13 +369,15 @@ router.post('/one-food', async (req, res) => {
  */
 router.post('/daily-log', async (req, res) => {
     try {
-        const { user_id, foods } = req.body;
+        const { user_id, foods, date } = req.body;
 
-        // Get current date and compute start and end of day in America/New_York timezone
-        // Then convert to UTC for database storage
-        const now = DateTime.now().setZone('America/New_York');
-        const startOfDay = now.startOf('day').toUTC().toJSDate();
-        const endOfDay = now.endOf('day').toUTC().toJSDate();
+        // Use the date sent by the client (the user's local date string) so logs
+        // are always stored under the correct calendar day regardless of timezone.
+        // Fall back to UTC today if no date is provided (backward compatibility).
+        const dateStr = date || DateTime.now().toUTC().toFormat('yyyy-MM-dd');
+        const target = DateTime.fromFormat(dateStr, 'yyyy-MM-dd', { zone: 'utc' });
+        const startOfDay = target.startOf('day').toJSDate();
+        const endOfDay = target.endOf('day').toJSDate();
 
         // Check if a DailyLog exists for this user for today.
         let dailyLog = await DailyLog.findOne({
@@ -477,10 +480,10 @@ router.delete('/deleteFood/:user_id/:food_id/:date', async (req, res) => {
     try {
         const { user_id, date, food_id } = req.params;
 
-        const selectedDate = DateTime.fromFormat(req.params.date, 'yyyy-MM-dd', { zone: 'America/New_York' });
+        const selectedDate = DateTime.fromFormat(req.params.date, 'yyyy-MM-dd', { zone: 'utc' });
         // Compute the start and end of the selected day in UTC
-        const startOfDay = selectedDate.startOf('day').toUTC().toJSDate();
-        const endOfDay = selectedDate.endOf('day').toUTC().toJSDate();
+        const startOfDay = selectedDate.startOf('day').toJSDate();
+        const endOfDay = selectedDate.endOf('day').toJSDate();
 
         const food = await OneFood.findById(food_id);
         if (!food) {
@@ -520,17 +523,18 @@ router.put('/water-intake', async (req, res) => {
             return res.status(400).json({ message: 'waterCups cannot exceed 100' });
         }
 
-        // Normalize the target date using the same timezone logic as the rest of the app
+        // Use the client-provided date string as a UTC calendar day so the
+        // result is consistent regardless of the user's timezone.
         const target = date
-            ? DateTime.fromFormat(date, 'yyyy-MM-dd', { zone: 'America/New_York' })
-            : DateTime.now().setZone('America/New_York');
+            ? DateTime.fromFormat(date, 'yyyy-MM-dd', { zone: 'utc' })
+            : DateTime.now().toUTC();
 
         if (!target.isValid) {
             return res.status(400).json({ message: 'Invalid date format. Use yyyy-MM-dd.' });
         }
 
-        const startOfDay = target.startOf('day').toUTC().toJSDate();
-        const endOfDay = target.endOf('day').toUTC().toJSDate();
+        const startOfDay = target.startOf('day').toJSDate();
+        const endOfDay = target.endOf('day').toJSDate();
 
         let dailyLog = await DailyLog.findOne({
             user_id,

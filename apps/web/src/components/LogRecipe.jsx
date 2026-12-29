@@ -186,12 +186,13 @@ const FoodDetails = () => {
         throw new Error('Failed to create food entry.');
       }
 
-      // Add the food entry to the DailyLog
-      // Server calculates the date automatically using America/New_York timezone
+      // Add the food entry to the DailyLog, sending the client's local date
+      // so the server stores it under the correct calendar day regardless of timezone.
       const dailyLogResponse = await api.post('api/daily-log', {
         json: {
           user_id: userID,
           foods: [foodData._id],
+          date: DateTime.now().toFormat('yyyy-MM-dd'),
         },
       });
 

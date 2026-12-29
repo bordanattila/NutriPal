@@ -114,14 +114,14 @@ const App = () => {
   return (
     
       <>
-        {/* Check if the current route is the home page */}
         {!isHome && !isFoodDetails && <Header />}
-      <Routes>
-        {routes.map((route) => (
-          <Route key={route.path} {...route} />
-        ))}
-      </Routes>
-        {/* Check if the current route is the home page */}
+        <div className={!isHome ? 'pb-20' : ''}>
+          <Routes>
+            {routes.map((route) => (
+              <Route key={route.path} {...route} />
+            ))}
+          </Routes>
+        </div>
         {!isHome && <Navbar />}
         <Footer />
       </>    

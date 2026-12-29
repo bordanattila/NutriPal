@@ -16,37 +16,31 @@ import Quagga from '@ericblade/quagga2';
  */
 const BarcodeScanner = ({ onDetected, onError }) => {
   const scannerRef = useRef(null);
-  const [scanning, setScanning] = useState(false);
-  // const detectionsCount = useRef({});
+  const scanningRef = useRef(false);
 
-  /**
- * Callback triggered when a barcode is successfully detected.
- * @param {Object} result - The detection result object from Quagga.
- */
   useEffect(() => {
+    let cancelled = false;
+
     function handleDetected(result) {
       const code = result.codeResult.code;
-      // const format = result.codeResult.format;
 
-      const isValid = isValidEAN13(code);
-      if (isValid) {
+      if (isValidEAN13(code)) {
         Quagga.stop();
+        scanningRef.current = false;
         onDetected(code);
       }
-    };
+    }
 
-    // Only initialize if DOM ref exists
     if (scannerRef.current) {
-      // Initialize Quagga2 with configuration
       Quagga.init(
         {
           inputStream: {
             type: 'LiveStream',
-            target: scannerRef.current, // Mount the video stream to this element
+            target: scannerRef.current,
             constraints: {
-              width: 1280,
-              height: 720,
-              facingMode: 'environment' // Use the back camera on mobile devices
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+              facingMode: 'environment'
             },
           },
           locator: {
@@ -54,14 +48,12 @@ const BarcodeScanner = ({ onDetected, onError }) => {
             halfSample: false
           },
           decoder: {
-            // Limit to UPC barcode readers for performance
-            readers: [
-              'ean_reader'
-            ]
+            readers: ['ean_reader']
           },
-          locate: true // Enable locating the barcode in the image
+          locate: true
         },
         (err) => {
+          if (cancelled) return;
           if (err) {
             console.error('Quagga initialization error:', err);
             if (onError) onError(err);
@@ -69,24 +61,24 @@ const BarcodeScanner = ({ onDetected, onError }) => {
           }
           console.log('Quagga initialized successfully');
           Quagga.start();
-          setScanning(true);
+          scanningRef.current = true;
         }
       );
 
-      // Set up the event listener for when a barcode is detected
       Quagga.onDetected(handleDetected);
-      // Set up a listener for processing errors
       Quagga.onProcessed(handleProcessed);
     }
 
-    // Clean on unmount
     return () => {
-      if (scanning) {
+      cancelled = true;
+      Quagga.offDetected(handleDetected);
+      Quagga.offProcessed(handleProcessed);
+      if (scanningRef.current) {
         Quagga.stop();
-        setScanning(false);
+        scanningRef.current = false;
       }
     };
-  }, [onDetected, onError, scanning]);
+  }, [onDetected, onError]);
 
   /**
    * Validates an EAN-13 barcode.
